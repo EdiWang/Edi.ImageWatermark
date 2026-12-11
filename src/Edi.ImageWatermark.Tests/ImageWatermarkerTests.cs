@@ -16,8 +16,6 @@ public class ImageWatermarkerTests
         {
             ".jpg" or ".jpeg" => SKEncodedImageFormat.Jpeg,
             ".webp" => SKEncodedImageFormat.Webp,
-            ".bmp" => SKEncodedImageFormat.Bmp,
-            ".gif" => SKEncodedImageFormat.Gif,
             ".png" => SKEncodedImageFormat.Png,
             _ => SKEncodedImageFormat.Png
         };
@@ -25,17 +23,7 @@ public class ImageWatermarkerTests
         using var image = surface.Snapshot();
         using var data = image.Encode(encodedFormat, 100);
 
-        if (data == null)
-        {
-            // Fallback to PNG for unsupported formats
-            using var pngData = image.Encode(SKEncodedImageFormat.Png, 100);
-            pngData.SaveTo(imageStream);
-        }
-        else
-        {
-            data.SaveTo(imageStream);
-        }
-
+        data.SaveTo(imageStream);
         imageStream.Position = 0;
         return imageStream;
     }
@@ -179,8 +167,6 @@ public class ImageWatermarkerTests
     [InlineData(".png")]
     [InlineData(".jpg")]
     [InlineData(".jpeg")]
-    [InlineData(".bmp")]
-    [InlineData(".gif")]
     [InlineData(".webp")]
     public void AddWatermark_WithSupportedImageFormats_ShouldReturnWatermarkedImage(string format)
     {
@@ -191,6 +177,22 @@ public class ImageWatermarkerTests
 
         Assert.NotNull(result);
         Assert.True(result.Length > 0);
+    }
+
+    // Use actual 1x1 images because SkiaSharp can decode BMP and GIF but cannot encode them.
+    [Theory]
+    [InlineData("Qk06AAAAAAAAADYAAAAoAAAAAQAAAAEAAAABABgAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAA////AA==")]
+    [InlineData("R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==")]
+    public void AddWatermark_WithBmpOrGif_ShouldReturnPng(string base64)
+    {
+        using var input = new MemoryStream(Convert.FromBase64String(base64));
+        using var watermarker = new ImageWatermarker(input);
+
+        using var result = watermarker.AddWatermark("X", SKColors.Red);
+
+        Assert.Equal(0, result.Position);
+        using var codec = SKCodec.Create(result);
+        Assert.Equal(SKEncodedImageFormat.Png, codec.EncodedFormat);
     }
 
     #endregion

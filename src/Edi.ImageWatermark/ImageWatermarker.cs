@@ -65,7 +65,7 @@ public sealed class ImageWatermarker : IDisposable, IImageWatermarker
             throw new ArgumentOutOfRangeException(nameof(fontSize), "Font size must be positive.");
 
         var imageBytes = ReadOriginImageBytes();
-        var detectedFormat = DetectFormat(imageBytes);
+        var outputFormat = DetectOutputFormat(imageBytes);
         using var img = SKBitmap.Decode(imageBytes) ?? throw new InvalidOperationException("Unable to decode image.");
 
         if (_checkPixelThreshold && img.Height * img.Width < _pixelsThreshold)
@@ -91,11 +91,11 @@ public sealed class ImageWatermarker : IDisposable, IImageWatermarker
             font.MeasureText(watermarkText, out var textBounds, paint);
             var (x, y) = GetWatermarkPosition(watermarkPosition, img.Width, img.Height, textBounds.Width, textBounds.Height, textPadding);
 
-            canvas.DrawText(watermarkText, x - textBounds.Left, y - textBounds.Top, font, paint);
+            canvas.DrawText(watermarkText, x - textBounds.Left, y - textBounds.Top, SKTextAlign.Left, font, paint);
             canvas.Flush();
 
             using var image = SKImage.FromBitmap(img);
-            using var data = image.Encode(detectedFormat, 100);
+            using var data = image.Encode(outputFormat, 100);
             data.SaveTo(watermarkedStream);
             watermarkedStream.Position = 0;
 
@@ -120,25 +120,12 @@ public sealed class ImageWatermarker : IDisposable, IImageWatermarker
         return buffer.ToArray();
     }
 
-    private static SKEncodedImageFormat DetectFormat(byte[] imageBytes)
+    private static SKEncodedImageFormat DetectOutputFormat(byte[] imageBytes)
     {
         using var stream = new SKMemoryStream(imageBytes);
         using var codec = SKCodec.Create(stream) ?? throw new InvalidOperationException("Unable to detect image format.");
 
         return codec.EncodedFormat switch
-        {
-            SKEncodedImageFormat.Bmp => SKEncodedImageFormat.Bmp,
-            SKEncodedImageFormat.Gif => SKEncodedImageFormat.Gif,
-            SKEncodedImageFormat.Jpeg => SKEncodedImageFormat.Jpeg,
-            SKEncodedImageFormat.Png => SKEncodedImageFormat.Png,
-            SKEncodedImageFormat.Webp => SKEncodedImageFormat.Webp,
-            _ => SKEncodedImageFormat.Png
-        };
-    }
-
-    private static SKEncodedImageFormat GetSupportedOutputFormat(SKEncodedImageFormat format)
-    {
-        return format switch
         {
             SKEncodedImageFormat.Jpeg => SKEncodedImageFormat.Jpeg,
             SKEncodedImageFormat.Png => SKEncodedImageFormat.Png,
